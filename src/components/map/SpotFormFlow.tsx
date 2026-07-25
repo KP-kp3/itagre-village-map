@@ -35,7 +35,7 @@ export default function SpotFormFlow({
   onSaved,
   onDeleted,
 }: Props) {
-  const { user, profile } = useAuth();
+  const { user, profile, villager } = useAuth();
   const isEdit = !!editingSpot;
 
   const containerRef = useRef<HTMLDivElement>(null);
@@ -177,12 +177,15 @@ export default function SpotFormFlow({
       if (saveError) throw saveError;
       setStep("done");
       onSaved(
-        spotToVillageSpot({
-          ...(data as SpotRow),
-          profiles: profile
-            ? { discord_username: profile.discord_username }
-            : null,
-        }),
+        spotToVillageSpot(
+          {
+            ...(data as SpotRow),
+            profiles: profile
+              ? { discord_username: profile.discord_username }
+              : null,
+          },
+          villager?.dog_name,
+        ),
       );
     } catch (err) {
       setError(

@@ -95,7 +95,7 @@ MapTilerのAPIキー設定後も同じ関数がそのまま使われる。
 
 ### 認証・DB設計
 
-- **会員制コミュニティのアクセス制限**：ITAGRE VillageはDiscordサーバーメンバー限定のコミュニティのため、退会者が引き続きログインできてしまわないよう、ログイン時にDiscordサーバー（`DISCORD_GUILD_ID`環境変数）の現メンバーかどうかを確認する（`src/app/auth/callback/route.ts`）。Discord OAuthに`guilds`スコープを追加し（`AuthProvider.tsx`の`signInWithDiscord`）、`exchangeCodeForSession()`が返す`provider_token`でDiscordの`/users/@me/guilds`を叩いて判定。メンバーでなければ即`signOut()`して`/?error=not_member`へリダイレクトし、`AccessDeniedNotice.tsx`がその場で通知を表示する。**サーバーを退出した瞬間ではなく、次にログインを試みたタイミングでのブロックになる**（Botによるリアルタイム監視は行わない、ログイン時チェックのみのシンプルな方式）。Discord API呼び出し自体が失敗した場合はブロックしない（fail-open。誤って正規メンバーを締め出さないことを優先）。`DISCORD_GUILD_ID`未設定の場合はこのチェック自体を行わない
+- **会員制コミュニティのアクセス制限**：ITAGRE VillageはDiscordサーバーメンバー限定のコミュニティのため、退会者が引き続きログインできてしまわないよう、ログイン時にDiscordサーバー（`DISCORD_GUILD_ID`環境変数）の現メンバーかどうかを確認する（`src/app/auth/callback/route.ts`）。Discord OAuthに`guilds`スコープを追加し（`AuthProvider.tsx`の`signInWithDiscord`）、`exchangeCodeForSession()`が返す`provider_token`でDiscordの`/users/@me/guilds`を叩いて判定。メンバーでなければ即`signOut()`して`/?error=not_member`へリダイレクトし、`AccessDeniedNotice.tsx`がその場で通知を表示する。**サーバーを退出した瞬間ではなく、次にログインを試みたタイミングでのブロックになる**（Botによるリアルタイム監視は行わない、ログイン時チェックのみのシンプルな方式）。Discord API呼び出し自体が失敗した場合はブロックしない（fail-open。誤って正規メンバーを締め出さないことを優先）。`DISCORD_GUILD_ID`未設定の場合はこのチェック自体を行わない。OAuthスコープは`identify guilds`のみ要求する（`email`スコープはアプリ側で一切使っておらず、電話番号のみで登録された(メールアドレス未設定の)Discordアカウントでログインが完了しない不具合の原因になっていたため外した）
 
 **Discordアプリ内蔵ブラウザでのログイン失敗**：Discordアプリ内蔵ブラウザ（WebView）はPKCE認証に必要なcode_verifierの永続化が不安定なことがあり、認証自体は完了してもセッションが確立されずログインできないことがある（ギルドメンバー確認まで到達しないため`AccessDeniedNotice`のバナーも出ない）。`src/components/auth/InAppBrowserNotice.tsx`がUser-Agentの`Discord`文字列を検知して警告バナーを表示する。Androidは`intent://`スキームで自動的にChromeへの遷移を試みる。iOSはOS側の制限でJSから強制的にSafariを開かせる確実な方法がないため、ワンタップの「ブラウザで開く」リンクを表示するのみ
 - テーブル：`profiles`（auth.usersを1:1拡張、role: member/admin）、`villagers`（村民プロフィール＋任意のピン）、`spots`（おすすめスポット）。定義は`supabase/migrations/`配下
@@ -115,7 +115,7 @@ MapTilerのAPIキー設定後も同じ関数がそのまま使われる。
 - Next.js側：`src/proxy.ts`（Next.js 16でmiddlewareから改名）でセッション更新、`src/app/auth/callback/route.ts`でOAuthコード交換、`src/components/auth/AuthProvider.tsx`でクライアント側のログイン状態を保持し`useAuth()`で参照する。`proxy.ts`の`matcher`は`icon.png`/`apple-icon.png`等の画像・`api/`配下を除外する（認証不要な上、ログイン直後の`/auth/callback`→`/`と同時に発生しがちなリクエストで不要にセッション更新処理が走るのを避けるため。新しい静的ファイルを追加する際はこのmatcherの対象漏れがないか確認する）
 - `src/types/database.ts`は現在手書き。実プロジェクトへマイグレーション適用後は`supabase gen types typescript`の出力に置き換える
 - 一覧表示の確定仕様（フェーズ6開始前に確認済み）：画面右下「一覧」ボタン→1つのパネル内で🐾村民／📍スポットをタブ切替（`src/components/list/ListPanel.tsx`）。並び順は新着順（`createdAt`降順）。検索（名前のリアルタイム部分一致）・都道府県フィルターはフェーズ7/8を待たずフェーズ6内で実装済み。村民ピンは`prefecture`を持たない設計のため、フィルターは`src/lib/nearestPrefecture.ts`（47都道府県の県庁所在地との直線距離が最も近いものを都度計算、DBには保存しない・外部API不使用）で都道府県を導出して両タブに適用する。一覧項目クリックで`VillageMap`の`selectedId`連携（パン＋ピン選択＋PopupCard表示）を流用し、パネルは自動的に閉じる
-- スポットの「登録者」表示のため、一覧取得時のみ`spots`を`profiles.discord_username`とjoinして取得する（`src/lib/spotToVillageSpot.ts`の`SpotRowWithRegistrant`）。PopupCard自体には登録者を表示しない（一覧のみ）
+- スポットの「登録者」表示のため、一覧取得時のみ`spots`を`profiles.discord_username`とjoinして取得する（`src/lib/spotToVillageSpot.ts`の`SpotRowWithRegistrant`）。ただし表示上はDiscordユーザー名より村民名（`villagers.dog_name`）を優先する。`spots`-`villagers`間に直接の外部キーが無くPostgRESTで一括embedできないため、`HomeScreen.tsx`が`villagers`全件を`user_id`→`dog_name`のルックアップにし、`spotToVillageSpot(row, dogName)`の第2引数として渡す（マップ未登録＝`villagers`行が無い場合のみ`discord_username`にフォールバック）。`SpotFormFlow.tsx`の保存直後の表示も同様に`useAuth()`の`villager?.dog_name`を渡す。PopupCard自体には登録者を表示しない（一覧のみ）
 
 ### 実装フェーズ（この順に進める。1フェーズごとに変更内容・影響範囲・確認方法を報告する）
 

@@ -109,8 +109,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       provider: "discord",
       options: {
         redirectTo: `${window.location.origin}/auth/callback`,
-        // guildsスコープでログイン時にサーバー参加状況を確認できるようにする(src/app/auth/callback/route.ts)
-        scopes: "identify email guilds",
+        // guildsスコープでログイン時にサーバー参加状況を確認できるようにする(src/app/auth/callback/route.ts)。
+        // emailスコープはアプリ側で一切使っておらず、電話番号のみで登録された(メール未設定の)
+        // Discordアカウントでログインが完了しない原因になっていたため外した
+        scopes: "identify guilds",
       },
     });
   };

@@ -52,33 +52,36 @@ export default function HomeScreen() {
   const [residents, setResidents] = useState<Resident[]>([]);
   const [spots, setSpots] = useState<Spot[]>([]);
 
-  // 村民ピン・スポットはどちらも全員分を公開表示する実データ（ダミーサンプルは廃止）
+  // 村民ピン・スポットはどちらも全員分を公開表示する実データ（ダミーサンプルは廃止）。
+  // villagers全件をここで1回取得し、地図表示用のresidents（ピン設置済みのみ）と、
+  // スポット一覧の「登録者」欄用の村民名ルックアップの両方に使う
+  // （spots-villagers間に直接の外部キーが無くPostgRESTで一括embedできないため）
   useEffect(() => {
     if (!isSupabaseConfigured) return;
     const supabase = createClient();
 
-    supabase
-      .from("villagers")
-      .select("*")
-      .not("lat", "is", null)
-      .then(({ data }) => {
-        if (data)
-          setResidents(
-            (data as Villager[])
-              .map(villagerToResident)
-              .filter((r): r is Resident => r !== null),
-          );
-      });
+    Promise.all([
+      supabase.from("villagers").select("*"),
+      supabase.from("spots").select("*, profiles(discord_username)"),
+    ]).then(([villagersResult, spotsResult]) => {
+      const villagers = (villagersResult.data ?? []) as Villager[];
+      setResidents(
+        villagers
+          .map(villagerToResident)
+          .filter((r): r is Resident => r !== null),
+      );
 
-    supabase
-      .from("spots")
-      .select("*, profiles(discord_username)")
-      .then(({ data }) => {
-        if (data)
-          setSpots(
-            (data as unknown as SpotRowWithRegistrant[]).map(spotToVillageSpot),
-          );
-      });
+      const dogNameByUserId = new Map(
+        villagers.map((v) => [v.user_id, v.dog_name]),
+      );
+      if (spotsResult.data) {
+        setSpots(
+          (spotsResult.data as unknown as SpotRowWithRegistrant[]).map((row) =>
+            spotToVillageSpot(row, dogNameByUserId.get(row.user_id)),
+          ),
+        );
+      }
+    });
   }, []);
 
   return (
