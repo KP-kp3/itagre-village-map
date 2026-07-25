@@ -11,6 +11,7 @@ import {
 } from "./markerIcons";
 import { loadBrandedStyle } from "@/lib/mapBrandStyle";
 import LocationSearchBox from "./LocationSearchBox";
+import { SelectionAwareZoomControl } from "./SelectionAwareZoomControl";
 
 // 九州〜北海道の日本列島がちょうど画面に収まる範囲（[lng, lat]の順）
 // fitBoundsで指定するため、画面比率（PC/スマホ）が変わっても常に「日本全体」を維持できる
@@ -57,6 +58,8 @@ export default function VillageMap({
   // 場所検索の結果地点を示す仮ピン。村民/スポットの実データではないため
   // markersByIdとは別管理にし、次の検索時に前回分を消して1本だけ表示する
   const searchMarkerRef = useRef<maplibregl.Marker | null>(null);
+  // ズームボタンが選択中ピンを軸に拡大縮小できるよう、最新の選択ピン座標を保持する
+  const selectedLngLatRef = useRef<[number, number] | null>(null);
   const [searchResult, setSearchResult] = useState<{
     lat: number;
     lng: number;
@@ -93,7 +96,9 @@ export default function VillageMap({
 
       map.on("error", (e) => console.error("maplibre error:", e.error));
       map.addControl(
-        new maplibregl.NavigationControl({ showCompass: false }),
+        new SelectionAwareZoomControl(
+          () => selectedLngLatRef.current ?? undefined,
+        ),
         "bottom-right",
       );
 
@@ -196,6 +201,7 @@ export default function VillageMap({
 
     const map = mapRef.current;
     const selected = selectedId ? entries.get(selectedId) : undefined;
+    selectedLngLatRef.current = selected?.lngLat ?? null;
     if (map && selected) {
       map.easeTo({
         center: selected.lngLat,
