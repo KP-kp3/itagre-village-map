@@ -24,6 +24,9 @@ export const JAPAN_BOUNDS: [[number, number], [number, number]] = [
 // ピン選択時、下部のPopupCardに隠れないよう選択地点を画面やや上寄りに寄せる
 const SELECT_PAN_OFFSET: [number, number] = [0, -120];
 
+// Map初期化時のmaxZoomと合わせる(PopupCardの「この場所へズーム」ボタン用)
+const MAX_ZOOM = 17;
+
 type Props = {
   residents: Resident[];
   spots: Spot[];
@@ -34,6 +37,10 @@ type Props = {
   // (スポット登録自体がログイン必須のため、ヘッダーのボタンと同様に未ログイン時は出さない)
   canRegisterSpot?: boolean;
   onRegisterSpot?: (lat: number, lng: number) => void;
+  // PopupCardの「この場所へズーム」ボタンが押されるたびに値が変わり、
+  // 選択中ピンの位置で最大ズームまで寄せる(bottom-rightのズームボタンはPopupCardが
+  // 画面下半分を覆うモバイルだと押せなくなるため、常に見えるPopupCard側にボタンを置いている)
+  zoomToSelectedSignal?: number;
 };
 
 type MarkerEntry = {
@@ -51,6 +58,7 @@ export default function VillageMap({
   onSelectSpot,
   canRegisterSpot = false,
   onRegisterSpot,
+  zoomToSelectedSignal,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -211,6 +219,26 @@ export default function VillageMap({
       });
     }
   }, [selectedId]);
+
+  // PopupCardの「この場所へズーム」ボタン用。signalの値自体には意味が無く、
+  // 変化したことだけを検知する（selectedIdは最新の選択ピンを都度参照するだけなので依存に含めない）
+  useEffect(() => {
+    if (zoomToSelectedSignal === undefined) return;
+    const map = mapRef.current;
+    const selected = selectedId
+      ? markersById.current.get(selectedId)
+      : undefined;
+    if (map && selected) {
+      map.easeTo({
+        center: selected.lngLat,
+        offset: SELECT_PAN_OFFSET,
+        zoom: MAX_ZOOM,
+        duration: 700,
+        easing: (t) => 1 - (1 - t) * (1 - t) * (1 - t),
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [zoomToSelectedSignal]);
 
   return (
     <>

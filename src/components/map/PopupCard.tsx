@@ -16,9 +16,15 @@ type Props = {
   selected: SelectedMapItem;
   onClose: () => void;
   onEditSpot: (spot: Spot) => void;
+  onZoomToSelected: () => void;
 };
 
-export default function PopupCard({ selected, onClose, onEditSpot }: Props) {
+export default function PopupCard({
+  selected,
+  onClose,
+  onEditSpot,
+  onZoomToSelected,
+}: Props) {
   const { user } = useAuth();
   const [entered, setEntered] = useState(false);
 
@@ -108,9 +114,33 @@ export default function PopupCard({ selected, onClose, onEditSpot }: Props) {
             {isResident ? "村民" : prefecture}
           </span>
 
-          <h2 className="mt-3 text-xl font-bold tracking-tight text-ink">
-            {title}
-          </h2>
+          <div className="mt-3 flex items-start justify-between gap-2">
+            <h2 className="text-xl font-bold tracking-tight text-ink">
+              {title}
+            </h2>
+            <button
+              type="button"
+              onClick={onZoomToSelected}
+              aria-label="この場所へズーム"
+              title="この場所へズーム"
+              className="shrink-0 rounded-full border border-ink/10 p-2 text-ink-soft transition hover:bg-ink/5 hover:text-ink"
+            >
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="11" cy="11" r="7" />
+                <path d="m21 21-4.3-4.3M11 8v6M8 11h6" />
+              </svg>
+            </button>
+          </div>
 
           {isResident && (
             <>

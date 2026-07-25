@@ -51,6 +51,7 @@ export default function HomeScreen() {
   const [listOpen, setListOpen] = useState(false);
   const [residents, setResidents] = useState<Resident[]>([]);
   const [spots, setSpots] = useState<Spot[]>([]);
+  const [zoomToSelectedSignal, setZoomToSelectedSignal] = useState(0);
 
   // 村民ピン・スポットはどちらも全員分を公開表示する実データ（ダミーサンプルは廃止）。
   // villagers全件をここで1回取得し、地図表示用のresidents（ピン設置済みのみ）と、
@@ -108,6 +109,7 @@ export default function HomeScreen() {
           setSpotInitialPosition([lat, lng]);
           setSpotFlowOpen(true);
         }}
+        zoomToSelectedSignal={zoomToSelectedSignal}
       />
       <PopupCard
         selected={selected}
@@ -117,6 +119,7 @@ export default function HomeScreen() {
           setSpotInitialPosition(null);
           setSpotFlowOpen(true);
         }}
+        onZoomToSelected={() => setZoomToSelectedSignal((n) => n + 1)}
       />
 
       <button
