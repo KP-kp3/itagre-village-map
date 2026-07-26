@@ -6,10 +6,25 @@ import { NextResponse } from "next/server";
 // サーバーを退出した瞬間ではなく、次にログインを試みたタイミングでのブロックになる点に注意
 const DISCORD_GUILD_ID = process.env.DISCORD_GUILD_ID;
 
+// 診断用（原因特定後に削除する）。このトークンに実際どのスコープが付与されているかを
+// Discord自身に確認する。guildsスコープの有無を直接確認できる
+async function logGrantedScopes(providerToken: string) {
+  try {
+    const res = await fetch("https://discord.com/api/oauth2/@me", {
+      headers: { Authorization: `Bearer ${providerToken}` },
+    });
+    const body = await res.text();
+    console.log("guild check: oauth2/@me", res.status, body);
+  } catch (err) {
+    console.log("guild check: oauth2/@me fetch failed", err);
+  }
+}
+
 async function isGuildMember(
   providerToken: string,
   guildId: string,
 ): Promise<boolean> {
+  await logGrantedScopes(providerToken);
   try {
     const res = await fetch("https://discord.com/api/users/@me/guilds", {
       headers: { Authorization: `Bearer ${providerToken}` },
