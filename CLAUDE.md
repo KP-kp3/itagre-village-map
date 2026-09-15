@@ -109,6 +109,7 @@ MapTilerのAPIキー設定後も同じ関数がそのまま使われる。
 - `villagers`は1ユーザー1件（`user_id`にunique制約）。`owner_name`列・住所前提のカラムは持たない
 - `dog_name`（名前）に**unique制約は付けない**。重複を許容する
 - **プロフィール画像の扱い**：登録フォームを開いた時点の初期値はDiscordアバターURL。村民が画像を変更しない限りアップロードは発生せず、`photo_url`にはDiscordのURL（`cdn.discordapp.com`）がそのまま保存される。画像を変更した場合のみSupabase Storageバケット`villager-photos`（`supabase/migrations/0003_villager_photos_storage.sql`、パスは`{user_id}/{ファイル名}`、本人フォルダにのみ書き込み可・閲覧は公開）へアップロードし、生成された公開URLを`photo_url`に保存する。DBが持つのは常にURL文字列のみ
+- **プロフィール編集の保存失敗を必ず表示する**：`VillagerFormModal.tsx`の保存処理は、(1) 送信時点で`user`が無い（セッション失効等）場合、以前は無言で何もせず終了していたが、明示的なエラーメッセージを出すようにした。(2) UPDATEがRLSに弾かれて対象行0件になった場合、Supabaseはエラーを返さず「成功」扱いになってしまうため、`.select()`で実際に更新された行を受け取り、0件ならエラー扱いにする。どちらも「保存ボタンを押しても何も起きない・エラーも出ない」という report（実際は初回登録時のみ成功し、以降の編集保存が繰り返し失敗していた事例）を受けての対応
 - `spots`は`villagers`と独立したテーブルで、1人が複数登録できる（unique制約なし）。登録者(`user_id`)は自動取得。`category`列（既定値`'spot'`、check制約で`'spot'|'event'|'shop'`）を持たせているが、**MVPではUIに一切出さない**（一覧・登録画面・フィルターとも「おすすめスポット」のみ。event/shop用UIは将来それらを追加する時に初めて実装する）
 - スポット登録の確定仕様（フェーズ5開始前に確認済み）：承認フローなし（insertした瞬間から公開）、登録は`villagers`行（マップ登録）の有無を問わずDiscordログイン済みなら誰でも可、1人あたりの登録件数は無制限。`prefecture`は`not null`のため、逆ジオコーディングを使わず`src/data/prefectures.ts`の47都道府県から手動選択させる（ピン設置フローと同じく地図クリック＋簡単な入力のみの単純なUI方針を踏襲）。フェーズ5では登録・表示のみ実装し、編集・削除UIは未実装（DB側のRLSポリシーは既に用意済み）
 - スポットは登録された全件を実データとして地図に表示する（`src/components/home/HomeScreen.tsx`が`spots`テーブルを全件fetch）。村民ピンも同様に`lat`/`lng`が設定済みの全件を実データ表示する

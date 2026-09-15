@@ -88,7 +88,15 @@ export default function VillagerFormModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user || !name.trim() || submitting) return;
+    if (!name.trim() || submitting) return;
+    if (!user) {
+      // ログインセッションが失効している等で本来あり得ないはずの状態。
+      // 何も表示せず失敗させると「保存したのに反映されない」ように見えてしまうため必ず知らせる
+      setError(
+        "ログイン状態を確認できませんでした。ページを再読み込みしてもう一度お試しください。",
+      );
+      return;
+    }
 
     const trimmedInstagramUrl = instagramUrl.trim();
     if (trimmedInstagramUrl && !isSafeHttpUrl(trimmedInstagramUrl)) {
@@ -123,11 +131,19 @@ export default function VillagerFormModal({
         await refreshVillager();
         setJustRegistered(true);
       } else {
-        const { error: updateError } = await supabase
+        // RLSに弾かれて対象行が0件だった場合、Supabaseはエラーを返さず「成功」扱いになる。
+        // .select()で実際に更新された行を受け取り、0件なら明示的にエラー扱いにする
+        const { data: updatedRows, error: updateError } = await supabase
           .from("villagers")
           .update(payload)
-          .eq("user_id", user.id);
+          .eq("user_id", user.id)
+          .select();
         if (updateError) throw updateError;
+        if (!updatedRows || updatedRows.length === 0) {
+          throw new Error(
+            "保存に失敗しました。ページを再読み込みしてもう一度お試しください。",
+          );
+        }
         await refreshVillager();
         onClose();
       }
