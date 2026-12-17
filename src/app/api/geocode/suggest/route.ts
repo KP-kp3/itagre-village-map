@@ -1,4 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
+import {
+  MAX_QUERY_LENGTH,
+  rejectIfNotMember,
+} from "@/lib/supabase/requireMember";
 
 // 検索ボックスの入力中に候補（サジェスト）を出すための軽量API。
 // Google Places Autocomplete (New) は候補のテキストとplaceIdのみを返し、座標は含まない
@@ -9,9 +13,11 @@ const GOOGLE_PLACES_API_KEY = process.env.GOOGLE_PLACES_API_KEY;
 
 export async function GET(request: NextRequest) {
   const query = request.nextUrl.searchParams.get("q")?.trim();
-  if (!query || !GOOGLE_PLACES_API_KEY) {
+  if (!query || query.length > MAX_QUERY_LENGTH || !GOOGLE_PLACES_API_KEY) {
     return NextResponse.json({ suggestions: [] });
   }
+  const rejected = await rejectIfNotMember();
+  if (rejected) return rejected;
 
   const res = await fetch(
     "https://places.googleapis.com/v1/places:autocomplete",

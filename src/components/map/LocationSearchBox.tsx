@@ -5,8 +5,18 @@ import {
   geocode,
   suggest,
   getPlaceDetails,
+  MembersOnlyError,
   type Suggestion,
 } from "@/lib/geocode";
+
+// サーバー側(src/lib/supabase/requireMember.ts)の上限と合わせる
+const MAX_QUERY_LENGTH = 100;
+
+function searchErrorMessage(err: unknown) {
+  return err instanceof MembersOnlyError
+    ? "場所の検索はログインした村民のみ使えます"
+    : "検索中にエラーが発生しました";
+}
 
 // 地図上の「場所を検索してジャンプする」UI。VillageMap（一覧用の地図）・
 // PinPlacementFlow・SpotFormFlow（ピン設置・スポット登録の地図）で共通して使う。
@@ -55,8 +65,8 @@ export default function LocationSearchBox({ onFound }: Props) {
         return;
       }
       onFound(result.lat, result.lng);
-    } catch {
-      setSearchError("検索中にエラーが発生しました");
+    } catch (err) {
+      setSearchError(searchErrorMessage(err));
     } finally {
       setSearching(false);
     }
@@ -74,8 +84,8 @@ export default function LocationSearchBox({ onFound }: Props) {
       setSearchQuery(s.mainText);
       setShowSuggestions(false);
       onFound(result.lat, result.lng);
-    } catch {
-      setSearchError("検索中にエラーが発生しました");
+    } catch (err) {
+      setSearchError(searchErrorMessage(err));
     } finally {
       setSelectingId(null);
     }
@@ -140,6 +150,7 @@ export default function LocationSearchBox({ onFound }: Props) {
                 setTimeout(() => setShowSuggestions(false), 150);
               }}
               placeholder="場所を検索（例：渋谷駅）"
+              maxLength={MAX_QUERY_LENGTH}
               className="w-40 bg-transparent text-sm text-ink outline-none placeholder:text-ink-soft sm:w-56"
             />
             <button

@@ -14,10 +14,18 @@ export type Suggestion = {
   secondaryText: string;
 };
 
+// 場所検索APIは会員確認済みの村民のみ使える(401)。画面側で案内を出し分けるための目印
+export class MembersOnlyError extends Error {
+  constructor() {
+    super("members only");
+  }
+}
+
 // 確定検索（Enter/検索ボタン）。複数プロバイダの中から最初に見つかった1件を返す
 export async function geocode(query: string): Promise<GeocodeResult | null> {
   if (!query.trim()) return null;
   const res = await fetch(`/api/geocode?q=${encodeURIComponent(query.trim())}`);
+  if (res.status === 401) throw new MembersOnlyError();
   if (!res.ok) return null;
   const data = await res.json();
   return data.result ?? null;
@@ -41,6 +49,7 @@ export async function getPlaceDetails(
   const res = await fetch(
     `/api/geocode/place?placeId=${encodeURIComponent(placeId)}`,
   );
+  if (res.status === 401) throw new MembersOnlyError();
   if (!res.ok) return null;
   const data = await res.json();
   return data.result ?? null;

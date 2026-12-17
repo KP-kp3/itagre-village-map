@@ -70,8 +70,20 @@ export type Database = {
         Update: Partial<Spot>;
         Relationships: [];
       };
+      // 会員確認の記録(0007)。RLSでブラウザからは読み書き不可、サーバーのservice_roleのみ書き込む
+      member_verifications: {
+        Row: { user_id: string; verified_at: string };
+        Insert: { user_id: string; verified_at?: string };
+        Update: { user_id?: string; verified_at?: string };
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
-    Functions: Record<string, never>;
+    Functions: {
+      is_verified_member: {
+        Args: Record<string, never>;
+        Returns: boolean;
+      };
+    };
   };
 };

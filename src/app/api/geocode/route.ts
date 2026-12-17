@@ -1,4 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
+import {
+  MAX_QUERY_LENGTH,
+  rejectIfNotMember,
+} from "@/lib/supabase/requireMember";
 
 // 地図上の「場所を検索してジャンプする」機能専用のジオコーディング（村民ピン・スポット登録とは無関係）。
 // 優先順位: Google Places API(施設名・ランドマーク、最も精度が高いが有料) >
@@ -129,9 +133,11 @@ async function geocodeWithNominatim(
 
 export async function GET(request: NextRequest) {
   const query = request.nextUrl.searchParams.get("q")?.trim();
-  if (!query) {
-    return NextResponse.json({ error: "q is required" }, { status: 400 });
+  if (!query || query.length > MAX_QUERY_LENGTH) {
+    return NextResponse.json({ error: "invalid q" }, { status: 400 });
   }
+  const rejected = await rejectIfNotMember();
+  if (rejected) return rejected;
 
   // 各サービスは得意分野が異なるため、該当なしの場合は次のサービスへ順に試す
   let result: GeocodeResult | null = null;

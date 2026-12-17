@@ -8,6 +8,7 @@ import ListPanel from "@/components/list/ListPanel";
 import WelcomeOverlay from "@/components/welcome/WelcomeOverlay";
 import AccessDeniedNotice from "@/components/auth/AccessDeniedNotice";
 import InAppBrowserNotice from "@/components/auth/InAppBrowserNotice";
+import MemberCheckNotice from "@/components/auth/MemberCheckNotice";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
@@ -146,6 +147,7 @@ export default function HomeScreen() {
       <WelcomeOverlay />
       <AccessDeniedNotice />
       <InAppBrowserNotice />
+      <MemberCheckNotice />
       <PinPlacementFlow
         open={pinFlowOpen}
         onClose={() => setPinFlowOpen(false)}

@@ -18,6 +18,8 @@ type AuthContextValue = {
   villager: Villager | null;
   loading: boolean;
   villagerLoading: boolean;
+  // 会員確認済みか(0007_member_verification.sql)。未ログイン・確認中はnull
+  isVerifiedMember: boolean | null;
   refreshVillager: () => Promise<void>;
   signInWithDiscord: () => Promise<void>;
   signOut: () => Promise<void>;
@@ -31,6 +33,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [villager, setVillager] = useState<Villager | null>(null);
   const [loading, setLoading] = useState(isSupabaseConfigured);
   const [villagerLoading, setVillagerLoading] = useState(false);
+  const [isVerifiedMember, setIsVerifiedMember] = useState<boolean | null>(
+    null,
+  );
 
   useEffect(() => {
     // Supabase未接続の間は地図の閲覧自体は動かしたいので、未ログイン状態のまま何もしない
@@ -70,6 +75,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setProfile(null);
       setVillager(null);
+      setIsVerifiedMember(null);
       return;
     }
 
@@ -84,6 +90,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       .then(({ data }) => {
         if (!cancelled) setProfile(data);
       });
+
+    // 判定自体に失敗した場合(通信エラー等)はnullのままにして、誤って再ログインを促さない
+    supabase.rpc("is_verified_member").then(({ data, error }) => {
+      if (!cancelled && !error) setIsVerifiedMember(data === true);
+    });
 
     fetchVillager(user.id);
 
@@ -131,6 +142,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         villager,
         loading,
         villagerLoading,
+        isVerifiedMember,
         refreshVillager,
         signInWithDiscord,
         signOut,
