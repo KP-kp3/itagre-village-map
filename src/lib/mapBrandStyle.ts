@@ -130,14 +130,61 @@ const MAPTILER_API_KEY = process.env.NEXT_PUBLIC_MAPTILER_API_KEY;
 // キー設定後はこの関数の戻り値を変えるだけでMapTilerへ切り替わる。
 // streets-v2を使うのは、basic-v2には駅名以外の一般的なランドマーク・施設名(POI)レイヤーが
 // 含まれていないため（買い物・飲食・観光・公園等のPOIラベルを地図上に表示するために必要）
+const OPENFREEMAP_STYLE_URL = "https://tiles.openfreemap.org/styles/liberty";
+
 export function getBaseStyleUrl() {
   return MAPTILER_API_KEY
     ? `https://api.maptiler.com/maps/streets-v2/style.json?key=${MAPTILER_API_KEY}`
-    : "https://tiles.openfreemap.org/styles/liberty";
+    : OPENFREEMAP_STYLE_URL;
 }
 
-export async function loadBrandedStyle(): Promise<StyleSpecification> {
-  const res = await fetch(getBaseStyleUrl());
+// MapTilerのキーが無効・期限切れ・ドメイン制限に掛かった場合などは403等のエラーJSONが返る。
+// 以前はそれをそのままスタイルとして扱って例外になり、地図が一度も作られず真っ白になっていたため、
+// ステータスと中身を検証してから使う
+async function fetchStyle(url: string): Promise<StyleSpecification> {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const style = (await res.json()) as StyleSpecification;
-  return applyBrandPalette(style);
+  if (!Array.isArray(style?.layers)) throw new Error("layersが含まれていない");
+  return style;
+}
+
+// 外部スタイルがどちらも取得できない場合の最終手段。陸地色の背景だけの地図になるが、
+// ピン・検索・ズームは動くため、真っ白で何も操作できない状態よりは良い
+const MINIMAL_STYLE: StyleSpecification = {
+  version: 8,
+  sources: {},
+  layers: [
+    {
+      id: "background",
+      type: "background",
+      paint: { "background-color": MAP_BRAND_COLORS.land },
+    },
+  ],
+};
+
+/**
+ * 呼び出し側(VillageMap/PinPlacementFlow/SpotFormFlow)は戻り値で地図を作るだけなので、
+ * この関数は決して失敗しない。MapTiler → OpenFreeMap → 背景のみ の順にフォールバックする
+ */
+export async function loadBrandedStyle(): Promise<StyleSpecification> {
+  const primaryUrl = getBaseStyleUrl();
+  try {
+    return applyBrandPalette(await fetchStyle(primaryUrl));
+  } catch (e) {
+    console.error(
+      primaryUrl === OPENFREEMAP_STYLE_URL
+        ? "OpenFreeMap style fetch failed:"
+        : "MapTiler style fetch failed (APIキー・許可ドメイン設定を確認):",
+      e,
+    );
+  }
+  if (primaryUrl !== OPENFREEMAP_STYLE_URL) {
+    try {
+      return applyBrandPalette(await fetchStyle(OPENFREEMAP_STYLE_URL));
+    } catch (e) {
+      console.error("OpenFreeMap style fetch failed:", e);
+    }
+  }
+  return MINIMAL_STYLE;
 }
